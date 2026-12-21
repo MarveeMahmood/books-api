@@ -64,3 +64,77 @@ app.get('/books/:id', (req, res) => {
 [lindgren jämförs i min egen kod med ===, och === bryr sig om stora och små bokstäver. 'lindgren' === 'Lindgren' är false, så inga böcker matchar.
 
 /Books/4 fungerar eftersom Express själv inte bryr sig om stora och små bokstäver i sökvägen. /Books matchar /books.]
+
+### A2 · Hitta felen
+
+Erik wrote this server at 3 am. Let's count the disasters.
+
+**Uppgift: En kurskamrat har skrivit en server som ska svara på GET /books och GET /books/:id. Den innehåller minst fem fel. Hitta så många du kan genom att bara läsa. Skriv sedan en fungerande version och testa den.**
+
+🤔 Gissning: Five bugs? I bet there are more.
+
+**Så här gjorde jag:**
+
+1. Jag läste koden i PDF:en utan att köra den och skrev ner allt som såg fel ut. [Varför: uppgiften säger att man ska hitta felen genom att bara läsa. Det tränar mig att läsa kod.]
+2. Jag ersatte allt i app.js med kurskamratens kod och sparade. Servern körs med npm run dev i terminalen, så den startar om varje gång jag sparar. [Varför: för att se vilka fel som syns när koden körs.]
+3. Terminalen kraschade direkt med TypeError: app.get is not a function. Jag ändrade const app = express; till const app = express(); och sparade. [Varför: utan () anropas inte funktionen, så app blir aldrig en server.]
+4. Nu kraschade det inte, men terminalen skrev bara Completed running 'app.js' och Postman fick ECONNREFUSED. Jag lade till app.listen(3000); sist i filen. [Varför: utan listen öppnas ingen port och ingen kan nå servern.]
+5. Jag skickade GET /books i Postman och fick 404 Cannot GET /books. Jag ändrade 'books' till '/books'. [Varför: en sökväg måste börja med /, annars matchar den aldrig.]
+6. GET /books gav nu 500 och ReferenceError: books is not defined. Jag lade till import { books } from './books.js'; högst upp. [Varför: app.js känner bara till det den själv skapar eller importerar.]
+7. Jag skickade GET /books/2 och fick 200 men inget svar, och terminalen visade Cannot set headers after they are sent to the client. Jag gjorde om id till ett tal med Number() och lade 404 i en if med return. [Varför: '2' är text och b.id är ett tal, och en route får bara svara en gång.]
+8. Jag testade igen i Postman: GET /books gav 200 med alla böcker, GET /books/2 gav 200 med Alice i underlandet och GET /books/9 gav 404 med { "error": "Boken finns inte" }.
+
+**Felen jag hittade:**
+
+[1. books importeras aldrig.
+2. const app = express; saknar ().
+3. 'books' saknar / i början.
+4. b.id === req.params.id jämför ett tal med en text.
+5. Routen svarar två gånger, och 404 skickas även när boken finns.
+6. app.listen(3000) saknas.]
+
+**Ett av felen gör att servern kraschar direkt när du startar den. Vilket, och vilket felmeddelande får du?**
+
+🤔 Gissning: The missing brackets did it.
+
+[Vad: const app = express; utan () ger TypeError: app.get is not a function.
+Varför: utan () blir app själva funktionen och inte en server, så den har ingen get.
+När: direkt när servern startar, innan någon har skickat ett anrop.]
+
+**Ett annat fel märks inte förrän du anropar /books/2. Vad svarar servern då, och varför?**
+
+🤔 Gissning: It answers with nothing at all.
+
+[Vad: servern svarar 200 men utan någon bok, och terminalen visar Cannot set headers after they are sent to the client.
+Varför: '2' är text och b.id är ett tal, så find hittar inget och book blir undefined. Sedan försöker koden svara en gång till med 404.
+När: först när någon anropar /books/:id, eftersom startkoden fungerar.]
+
+**Min rättade version:**
+
+```js
+import express from 'express';
+import { books } from './books.js';
+
+const app = express();
+
+app.get('/books', (req, res) => {
+  res.json(books);
+});
+
+app.get('/books/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const book = books.find(b => b.id === id);
+
+  if (!book) {
+    return res.status(404).json({ error: 'Boken finns inte' });
+  }
+
+  res.json(book);
+});
+
+app.listen(3000);
+```
+
+- Vad: Jag lade till importen, (), snedstrecket, Number(), if med return och app.listen.
+- Varför: Varje ändring fixar ett av de sex felen.
+- Om man hoppar över det: Servern kraschar, hittar inga böcker eller svarar två gånger.
