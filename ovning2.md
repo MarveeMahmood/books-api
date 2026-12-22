@@ -83,3 +83,89 @@ När: efter en DELETE. Lösningen är en räknare, let nextId = 7 och nextId++.]
 [Vad: koden tar bara med title och price.
 Varför: ingen skrev author: req.body.author.
 När: jag löste det med const { title, author, price } = req.body.]
+
+=============================================================================================================
+
+## Del B · Bygg resten av API:et
+
+**Uppgift B1: Skriv en funktion validateBook som returnerar ett felmeddelande, eller null om allt är okej. title måste vara en text som inte är tom. price måste vara ett tal som är 0 eller större.**
+
+**Uppgift B2: Bygg POST /books (400, 409, 201), PUT /books/:id (404, 400, 409, 200) och DELETE /books/:id (404, 204).**
+
+🤔 Gissning: Erik's "gratis" price is finally banned.
+
+**Så här gjorde jag:**
+
+1. Jag skrev validateBook med typeof och trim(). [Varför: typeof stoppar "105" som text, och trim() stoppar titlar som bara är mellanslag.]
+2. Jag lade till let nextId = 7 bredvid books. [Varför: räknaren går bara uppåt, så ett id används aldrig två gånger.]
+3. Jag skrev POST /books: först validering (400), sedan kontroll av dubbletter med toLowerCase() (409), sist push och 201 med den nya boken. [Varför: ingen dålig data ska komma in i arrayen, och klienten behöver få tillbaka sitt nya id.]
+4. Jag skrev PUT /books/:id: först 404 om boken saknas, sedan validering (400), sedan 409 om en annan bok har titeln. Jag jämförde med b.id !== id. [Varför: annars blockerar boken sig själv när den behåller sin egen titel.]
+5. Jag skrev DELETE /books/:id med some för 404 och filter för att ta bort, och svarade 204. [Varför: 204 betyder att det lyckades men att det inte finns något att skicka tillbaka.]
+6. Jag testade i Postman: Mio min Mio gav 201 med id 7, samma bok igen gav 409 och en bok utan titel gav 400.
+
+**Min validateBook:**
+
+```js
+function validateBook(body) {
+  if (!body) {
+    return 'Body saknas';
+  }
+
+  if (typeof body.title !== 'string' || body.title.trim() === '') {
+    return 'title måste vara en text som inte är tom';
+  }
+
+  if (typeof body.price !== 'number' || body.price < 0) {
+    return 'price måste vara ett tal som är 0 eller större';
+  }
+
+  return null;
+}
+```
+
+- Vad: en funktion som kollar title och price och returnerar ett felmeddelande eller null.
+- Varför: POST och PUT ska kontrollera på samma sätt, så jag skriver koden en gång.
+- Om man hoppar över det: böcker utan titel eller med priset "gratis" kommer in i arrayen.
+
+=====================================================================================
+
+## Del C · Testkörning
+
+**Uppgift: Starta om servern så att datan är i startläget. Kör anropen i ordning och fyll i tabellen. Skriv först vilken statuskod du förväntar dig, och sedan vad du fick.**
+
+Inspector mode on. Ten requests, ten faces.
+
+**Så här gjorde jag:** Jag startade om servern med Ctrl + C och npm run dev, och skickade anropen i ordning i Postman med Body, raw och JSON.
+
+| Anrop | Förväntad | Fick |
+| --- | --- | --- |
+| 1. GET /books/7 | 404 | 404 |
+| 2. POST /books Mio min Mio | 201 | 201 |
+| 3. GET /books/7 | 200 | 200 |
+| 4. POST /books utan title | 400 | 400 |
+| 5. POST /books Ronja med price "105" | 400 | 400 |
+| 6. POST /books hobbiten | 409 | 409 |
+| 7. PUT /books/6 Hobbiten | 200 | 200 |
+| 8. PUT /books/4 Hobbiten | 409 | 409 |
+| 9. DELETE /books/3 | 204 | 204 |
+| 10. DELETE /books/3 | 404 | 404 |
+
+**1. Varför ger anrop 5 ett fel fast priset står där?**
+
+[Vad: "105" står inom citattecken och är därför text.
+Varför: typeof "105" är string, och validateBook kräver ett tal.
+När: frontenden måste skicka 105 utan citattecken.]
+
+**2. Varför ger anrop 7 inget 409, fast titeln Hobbiten redan finns?**
+
+[Vad: titeln tillhör samma bok, id 6.
+Varför: jag hoppar över boken jag ändrar med b.id !== id.
+När: 409 kommer bara om en annan bok har titeln, som i anrop 8.]
+
+**3. Starta om servern och kör GET /books/7. Var är Mio min Mio? Vad behöver vi för att datan ska finnas kvar?**
+
+🤔 Gissning: Mio went home for Christmas.
+
+[Vad: jag fick 404, Mio min Mio är borta.
+Varför: arrayen finns bara i serverns minne och börjar om från koden vid varje omstart.
+När: för att datan ska finnas kvar behövs en databas, till exempel MySQL.]
