@@ -249,3 +249,57 @@ app.listen(3000, () => {
 - Vad: sex GET-routes, där /books kan filtrera på både author och maxPrice.
 - Varför: Number() för tal från URL:en, toLowerCase() för stora och små bokstäver, return för att bara svara en gång.
 - Om man hoppar över det: filtren jämför text med tal, "lindgren" hittar inget och routes kan svara två gånger.
+
+=========================================================================================================
+
+## Del C · Testa och undersök
+
+Inspector mode on. Let's poke the API and see what happens.
+
+**Uppgift: Skapa en samling i Insomnia eller Postman som heter Bokhandeln och spara ett anrop för varje route i del B. Svara sedan på frågorna.**
+
+**Så här gjorde jag:**
+
+1. Jag skapade en samling i Postman som heter Bokhandeln. [Varför: då har jag alla anrop sparade och kan köra dem igen med ett klick.]
+2. Jag sparade ett anrop för varje route i del B: /, /info, /books, /books?maxPrice=100, /books/4, /authors och /authors/tolkien/books.
+3. Jag körde testerna nedan ett i taget och skrev ner vad som hände.
+
+**1. Vad svarar GET /books/abc? Förklara steg för steg varför.**
+
+🤔 Gissning: abc is not a book, so 404.
+
+[Vad: 404 och { "error": "Boken finns inte" }.
+Varför: /books/:id matchar och req.params.id blir 'abc'. Number('abc') blir NaN. Ingen bok har id NaN, så find ger undefined och if (!book) skickar 404.
+När: alltid när id inte är ett tal som finns i arrayen.]
+
+**2. Vad händer med GET /books/ (snedstreck på slutet)? Svarar samma route?**
+
+🤔 Gissning: The extra slash will confuse it.
+
+[Vad: jag får 200 och alla böcker, alltså samma route som GET /books.
+Varför: Express bryr sig inte om ett snedstreck på slutet som standard.
+När: alltid, om man inte slår på strict routing i Express.]
+
+**3. Titta på fliken Headers i svaret. Vilken Content-Type får du från GET / och vilken från GET /info? Vilken Express-metod bestämmer det?**
+
+🤔 Gissning: One is text and one is JSON.
+
+[Vad: GET / ger text/html och GET /info ger application/json.
+Varför: res.send med text ger text/html, och res.json sätter application/json.
+När: varje gång. Content-Type berättar för klienten vilken sorts data som kommer.]
+
+**4. Öppna http://localhost:3000/info i webbläsaren. Varför fungerar det där, medan POST inte går att testa från adressfältet?**
+
+🤔 Gissning: The browser only knows how to ask, not how to send.
+
+[Vad: /info fungerar i webbläsaren.
+Varför: adressfältet kan bara skicka GET, och /info är en GET-route.
+När: för POST, PUT och DELETE behöver jag Postman eller Insomnia.]
+
+**5. Stoppa servern och anropa GET /books igen. Vilket fel får du i Insomnia eller Postman?**
+
+🤔 Gissning: Nobody home.
+
+[Vad: Postman kan inte ansluta och visar Error: connect ECONNREFUSED 127.0.0.1:3000.
+Varför: när servern är stoppad lyssnar ingen på port 3000.
+När: varje gång servern inte körs. Jag startade den igen med npm run dev.]
