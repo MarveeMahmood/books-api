@@ -138,3 +138,114 @@ app.listen(3000);
 - Vad: Jag lade till importen, (), snedstrecket, Number(), if med return och app.listen.
 - Varför: Varje ändring fixar ett av de sex felen.
 - Om man hoppar över det: Servern kraschar, hittar inga böcker eller svarar två gånger.
+=====================================================================================
+## Del B · Bygg egna GET-routes
+
+Time to open my own shop. No Erik allowed behind the counter.
+
+**Uppgift: Skriv en egen app.js från början. Använd books.js från förberedelsen. Alla svar utom det första ska vara JSON.**
+
+| Route | Ska svara med |
+| --- | --- |
+| GET / | Texten Bokhandelns API. |
+| GET /info | { name: 'Bokhandelns API', version: 1, books: 6 }. Antalet ska räknas fram från arrayen. |
+| GET /books | Alla böcker. Med ?maxPrice=100 bara böcker som kostar 100 kr eller mindre. |
+| GET /books/:id | En bok. Finns den inte: status 404 och { error: 'Boken finns inte' }. |
+| GET /authors | En lista med varje författare en gång. |
+| GET /authors/:name/books | Alla böcker av författaren, oavsett stora eller små bokstäver. 404 om det inte finns några. |
+
+🤔 Gissning: Six routes, how hard can it be?
+
+**Så här gjorde jag:**
+
+1. Jag tömde app.js och började om med import av express och books, const app = express() och app.listen(3000) med en console.log. [Varför: uppgiften säger att man ska skriva app.js från början. console.log visar i terminalen att servern har startat.]
+2. Jag skrev GET / med res.send och testade i Postman. Svaret blev 200 och texten Bokhandelns API. [Varför: det är det enda svaret som ska vara text, så res.send passar.]
+3. Jag skrev GET /info med books.length och testade. Svaret blev { "name": "Bokhandelns API", "version": 1, "books": 6 }. [Varför: antalet ska räknas fram, så det stämmer även om fler böcker läggs till.]
+4. Jag skrev GET /books. Jag började med alla böcker i let result = books och filtrerade bara om ?maxPrice fanns. Jag gjorde om maxPrice till ett tal med Number(). [Varför: allt i req.query är text, och "100" måste bli 100 för att kunna jämföras med priset.]
+5. Jag testade GET /books?maxPrice=100 och fick tre böcker: Röda rummet, Vi på Saltkråkan och Pippi Långstrump.
+6. Jag skrev GET /books/:id med Number(), find och en if med return för 404. Jag testade /books/4 (200, Sagan om ringen) och /books/9 (404). [Varför: samma mönster som i A2. return gör att routen bara svarar en gång.]
+7. Jag skrev GET /authors med map och new Set. Svaret blev ["Strindberg", "Carroll", "Lindgren", "Tolkien"]. [Varför: map ger alla namn, även dubbletter. Set behåller varje namn bara en gång, och [...] gör om det till en array igen.]
+8. Jag skrev GET /authors/:name/books med toLowerCase() på båda sidor och 404 om listan var tom. Jag testade tolkien (200, två böcker) och rowling (404). [Varför: filter ger alltid en array, så jag kollar result.length === 0 för att veta om inget hittades.]
+
+### B2 · Kombinera filter
+
+**Uppgift: Bygg ut GET /books så att ?author= och ?maxPrice= fungerar både var för sig och tillsammans. GET /books?author=Lindgren&maxPrice=90 ska bara ge Vi på Saltkråkan.**
+
+🤔 Gissning: Pippi is too expensive for this filter.
+
+[Vad: jag lade till en if för ?author före if för ?maxPrice, och båda filtrerar samma result.
+Varför: varje if körs bara om den delen finns i query, så filtren fungerar både ensamma och tillsammans.
+När: GET /books?author=Lindgren&maxPrice=90 ger bara Vi på Saltkråkan, eftersom Pippi kostar 95 kr.]
+
+**Min app.js för del B:**
+
+```js
+import express from 'express';
+import { books } from './books.js';
+
+const app = express();
+
+app.get('/', (req, res) => {
+  res.send('Bokhandelns API');
+});
+
+app.get('/info', (req, res) => {
+  res.json({
+    name: 'Bokhandelns API',
+    version: 1,
+    books: books.length
+  });
+});
+
+app.get('/books', (req, res) => {
+  let result = books;
+
+  if (req.query.author) {
+    const author = req.query.author.toLowerCase();
+    result = result.filter(b => b.author.toLowerCase() === author);
+  }
+
+  if (req.query.maxPrice) {
+    const maxPrice = Number(req.query.maxPrice);
+    result = result.filter(b => b.price <= maxPrice);
+  }
+
+  res.json(result);
+});
+
+app.get('/books/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const book = books.find(b => b.id === id);
+
+  if (!book) {
+    return res.status(404).json({ error: 'Boken finns inte' });
+  }
+
+  res.json(book);
+});
+
+app.get('/authors', (req, res) => {
+  const allAuthors = books.map(b => b.author);
+  const authors = [...new Set(allAuthors)];
+  res.json(authors);
+});
+
+app.get('/authors/:name/books', (req, res) => {
+  const name = req.params.name.toLowerCase();
+  const result = books.filter(b => b.author.toLowerCase() === name);
+
+  if (result.length === 0) {
+    return res.status(404).json({ error: 'Inga böcker av den författaren' });
+  }
+
+  res.json(result);
+});
+
+app.listen(3000, () => {
+  console.log('Servern kör på http://localhost:3000');
+});
+```
+
+- Vad: sex GET-routes, där /books kan filtrera på både author och maxPrice.
+- Varför: Number() för tal från URL:en, toLowerCase() för stora och små bokstäver, return för att bara svara en gång.
+- Om man hoppar över det: filtren jämför text med tal, "lindgren" hittar inget och routes kan svara två gånger.
